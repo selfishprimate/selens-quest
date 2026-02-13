@@ -16,11 +16,31 @@ body {
 #gameWrapper {
   position: relative;
   display: inline-block;
-  border: 4px solid #ff69b4;
-  border-radius: 8px;
-  box-shadow: 0 0 30px rgba(255, 105, 180, 0.4),
-    0 0 60px rgba(255, 105, 180, 0.1);
   line-height: 0;
+  padding: 4px;
+  background: #ff69b4;
+  /* Pixel notched corners */
+  clip-path: polygon(
+    0 4px, 4px 4px, 4px 0,
+    calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px,
+    100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%,
+    4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px)
+  );
+}
+
+#gameWrapper::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  background: #000;
+  z-index: -1;
+  /* Same notched corners but inside */
+  clip-path: polygon(
+    0 4px, 4px 4px, 4px 0,
+    calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px,
+    100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%,
+    4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px)
+  );
 }
 
 canvas {
@@ -33,7 +53,7 @@ canvas {
 }
 
 #mobileControls {
-  display: flex;
+  display: none;
   width: 100%;
   padding: 10px 16px;
   justify-content: space-between;
@@ -52,8 +72,7 @@ canvas {
 #mobileControls button {
   width: 64px;
   height: 64px;
-  border: 2px solid #ff69b4;
-  border-radius: 14px;
+  border: none;
   background: rgba(255, 105, 180, 0.15);
   color: #ff69b4;
   font-family: "Press Start 2P", monospace;
@@ -64,12 +83,34 @@ canvas {
   justify-content: center;
   -webkit-tap-highlight-color: transparent;
   transition: background 0.05s;
+  position: relative;
+  /* Pixel border using box-shadow */
+  box-shadow:
+    0 0 0 2px #ff69b4,
+    -2px -2px 0 0 #1a0a2e,
+    2px -2px 0 0 #1a0a2e,
+    -2px 2px 0 0 #1a0a2e,
+    2px 2px 0 0 #1a0a2e,
+    -4px 0 0 0 #ff69b4,
+    4px 0 0 0 #ff69b4,
+    0 -4px 0 0 #ff69b4,
+    0 4px 0 0 #ff69b4;
 }
 
 #mobileControls button:active,
 #mobileControls button.active {
   background: rgba(255, 105, 180, 0.45);
-  box-shadow: 0 0 12px rgba(255, 105, 180, 0.5);
+  box-shadow:
+    0 0 0 2px #ff69b4,
+    -2px -2px 0 0 #1a0a2e,
+    2px -2px 0 0 #1a0a2e,
+    -2px 2px 0 0 #1a0a2e,
+    2px 2px 0 0 #1a0a2e,
+    -4px 0 0 0 #ff69b4,
+    4px 0 0 0 #ff69b4,
+    0 -4px 0 0 #ff69b4,
+    0 4px 0 0 #ff69b4,
+    0 0 12px rgba(255, 105, 180, 0.5);
 }
 
 #mobileControls #btnJump {
@@ -87,5 +128,8 @@ canvas {
     width: 100vw;
     height: auto;
     aspect-ratio: 8/5;
+  }
+  #mobileControls {
+    display: flex;
   }
 }
