@@ -8,8 +8,9 @@ const ctx = canvas.getContext('2d');
 const W = 400, H = 250;
 
 // Game state
-let gameState = 'title'; // title, story, playing, levelComplete, gameOver, ending
+let gameState = 'title'; // title, charSelect, story, playing, levelComplete, gameOver, ending
 let currentLevel = 0;
+let selectedChar = 'selen'; // 'selen' or 'halil'
 let lives = 5;
 let score = 0;
 let cameraX = 0;
@@ -49,11 +50,46 @@ setupBtn(btnRight, () => { mobileRight = true; }, () => { mobileRight = false; }
 setupBtn(btnJump, () => { mobileJump = true; }, () => { mobileJump = false; });
 
 // Click/touch to advance screens
-canvas.addEventListener('click', handleClick);
-canvas.addEventListener('touchstart', e => { e.preventDefault(); handleClick(); });
+canvas.addEventListener('click', e => handleCanvasClick(e));
+canvas.addEventListener('touchstart', e => { e.preventDefault(); handleCanvasClick(e); });
 
-function handleClick() {
-  if (gameState === 'title') { startTransition(() => { gameState = 'story'; storyTimer = 0; }); }
+function handleCanvasClick(e) {
+  if (gameState === 'charSelect') {
+    // Get click position relative to canvas
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = W / rect.width;
+    const scaleY = H / rect.height;
+    let clickX, clickY;
+
+    if (e.touches && e.touches.length > 0) {
+      clickX = (e.touches[0].clientX - rect.left) * scaleX;
+      clickY = (e.touches[0].clientY - rect.top) * scaleY;
+    } else {
+      clickX = (e.clientX - rect.left) * scaleX;
+      clickY = (e.clientY - rect.top) * scaleY;
+    }
+
+    // Check if clicked on Selen (left side)
+    if (clickX < W / 2 && clickY > 80 && clickY < 180) {
+      selectedChar = 'selen';
+      startTransition(() => { gameState = 'story'; storyTimer = 0; });
+    }
+    // Check if clicked on Halil (right side)
+    else if (clickX >= W / 2 && clickY > 80 && clickY < 180) {
+      selectedChar = 'halil';
+      startTransition(() => { gameState = 'story'; storyTimer = 0; });
+    }
+    return;
+  }
+  handleClick(e);
+}
+
+function handleClick(e) {
+  if (gameState === 'title') { startTransition(() => { gameState = 'charSelect'; }); }
+  else if (gameState === 'charSelect') {
+    // Character selection handled by click position
+    return;
+  }
   else if (gameState === 'story') { startTransition(() => { gameState = 'playing'; initLevel(currentLevel); }); }
   else if (gameState === 'levelComplete') { 
     currentLevel++;
@@ -567,54 +603,11 @@ function drawPixelChar(x, y, facing, frame, invincible) {
 }
 
 function drawCharSprite(x, y, frame) {
-  // Hair (red, longer)
-  ctx.fillStyle = '#cc2222';
-  ctx.fillRect(x+1, y-2, 12, 6);
-  ctx.fillStyle = '#aa1a1a';
-  ctx.fillRect(x, y+1, 3, 10);
-  ctx.fillRect(x+11, y+1, 3, 10);
-  // Hair tips flowing down
-  ctx.fillStyle = '#cc2222';
-  ctx.fillRect(x-1, y+1, 2, 8);
-  ctx.fillRect(x+13, y+1, 2, 8);
-  ctx.fillStyle = '#aa1a1a';
-  ctx.fillRect(x-1, y+9, 2, 4);
-  ctx.fillRect(x+13, y+9, 2, 4);
-  
-  // Face
-  ctx.fillStyle = '#FFDAB9';
-  ctx.fillRect(x+3, y+4, 8, 7);
-  
-  // Eyes
-  ctx.fillStyle = '#222';
-  ctx.fillRect(x+4, y+6, 2, 2);
-  ctx.fillRect(x+8, y+6, 2, 2);
-  
-  // Smile
-  ctx.fillStyle = '#ff6b6b';
-  ctx.fillRect(x+5, y+9, 4, 1);
-  
-  // Body (red dress/top)
-  ctx.fillStyle = '#ff4466';
-  ctx.fillRect(x+3, y+11, 8, 6);
-  ctx.fillStyle = '#cc3355';
-  ctx.fillRect(x+4, y+11, 6, 1);
-  
-  // Arms
-  const armOffset = (frame % 2 === 1) ? -1 : 1;
-  ctx.fillStyle = '#FFDAB9';
-  ctx.fillRect(x+1, y+12 + armOffset, 2, 4);
-  ctx.fillRect(x+11, y+12 - armOffset, 2, 4);
-  
-  // Legs
-  const legAnim = Math.sin(frame * 1.5) * 1;
-  ctx.fillStyle = '#3344aa';
-  ctx.fillRect(x+4, y+17, 3, 3);
-  ctx.fillRect(x+7, y+17, 3, 3);
-  // Shoes
-  ctx.fillStyle = '#ff69b4';
-  ctx.fillRect(x+3 + legAnim, y+19, 4, 2);
-  ctx.fillRect(x+7 - legAnim, y+19, 4, 2);
+  if (selectedChar === 'halil') {
+    drawHalilSprite(x, y, frame);
+  } else {
+    drawSelenSprite(x, y, frame);
+  }
 }
 
 function drawEnemy(e) {
@@ -663,7 +656,13 @@ function drawCat(cat, name) {
   if (cat.rescued) return;
   const x = Math.floor(cat.x - cameraX);
   const y = Math.floor(cat.y) + Math.sin(globalTimer * 0.06) * 2;
-  
+
+  // Determine actual rescue target name for display
+  let displayName = name;
+  if (name === 'Your Love') {
+    displayName = selectedChar === 'selen' ? 'Halil' : 'Selen';
+  }
+
   // Cat body
   const catColors = {
     'Gırgır': '#eeeeff',
@@ -672,39 +671,64 @@ function drawCat(cat, name) {
     'Your Love': '#ff69b4'
   };
   const color = catColors[name] || '#ffaa44';
-  
+
   if (name === 'Your Love') {
-    // Draw boyfriend character
-    // Hair
-    ctx.fillStyle = '#333';
-    ctx.fillRect(x+2, y-2, 12, 4);
-    // Yellow beret
-    ctx.fillStyle = '#ffcc00';
-    ctx.fillRect(x+1, y-6, 14, 5);
-    ctx.fillRect(x-1, y-4, 3, 3);
-    ctx.fillStyle = '#ddaa00';
-    ctx.fillRect(x+2, y-6, 12, 2);
-    // Beret tip
-    ctx.fillStyle = '#ffcc00';
-    ctx.fillRect(x+6, y-8, 4, 2);
-    // Face
-    ctx.fillStyle = '#FFDAB9';
-    ctx.fillRect(x+3, y+1, 10, 8);
-    // Eyes
-    ctx.fillStyle = '#222';
-    ctx.fillRect(x+4, y+3, 2, 2);
-    ctx.fillRect(x+10, y+3, 2, 2);
-    // Smile
-    ctx.fillStyle = '#ff6b6b';
-    ctx.fillRect(x+6, y+6, 4, 1);
-    // Body
-    ctx.fillStyle = '#3366cc';
-    ctx.fillRect(x+3, y+9, 10, 8);
+    if (selectedChar === 'selen') {
+      // Draw Halil (boyfriend) as rescue target - bald with beret
+      ctx.fillStyle = '#ffcc00';
+      ctx.fillRect(x+2, y-4, 12, 5);
+      ctx.fillRect(x+0, y-2, 16, 3);
+      ctx.fillRect(x+5, y-6, 6, 3);
+      ctx.fillStyle = '#ddaa00';
+      ctx.fillRect(x+1, y-1, 14, 1);
+      ctx.fillRect(x+6, y-5, 4, 1);
+      ctx.fillStyle = '#FFDAB9';
+      ctx.fillRect(x+3, y+0, 10, 8);
+      ctx.fillStyle = '#222';
+      ctx.fillRect(x+4, y+2, 2, 2);
+      ctx.fillRect(x+10, y+2, 2, 2);
+      ctx.fillStyle = '#ff6b6b';
+      ctx.fillRect(x+6, y+5, 4, 1);
+      ctx.fillStyle = '#222';
+      ctx.fillRect(x+3, y+8, 10, 8);
+    } else {
+      // Draw Selen (girlfriend) as rescue target
+      ctx.fillStyle = '#cc2222';
+      ctx.fillRect(x+1, y-4, 14, 6);
+      ctx.fillStyle = '#aa1a1a';
+      ctx.fillRect(x, y-1, 3, 10);
+      ctx.fillRect(x+13, y-1, 3, 10);
+      ctx.fillStyle = '#cc2222';
+      ctx.fillRect(x-1, y-1, 2, 8);
+      ctx.fillRect(x+15, y-1, 2, 8);
+      ctx.fillStyle = '#FFDAB9';
+      ctx.fillRect(x+3, y+2, 10, 8);
+      ctx.fillStyle = '#222';
+      ctx.fillRect(x+4, y+4, 2, 2);
+      ctx.fillRect(x+10, y+4, 2, 2);
+      ctx.fillStyle = '#ff6b6b';
+      ctx.fillRect(x+6, y+7, 4, 1);
+      ctx.fillStyle = '#ff4466';
+      ctx.fillRect(x+3, y+10, 10, 8);
+    }
     // Heart above
     ctx.save();
     const hb = Math.sin(globalTimer * 0.08) * 3;
-    drawHeart(x+8, y-15+hb, 3);
+    drawHeart(x+8, y-17+hb, 3);
     ctx.restore();
+
+    // Name tag for rescue target
+    ctx.fillStyle = '#fff';
+    ctx.font = '5px "Press Start 2P"';
+    ctx.textAlign = 'center';
+    ctx.fillText(displayName, x+8, y-22);
+
+    // Exclamation
+    if (Math.sin(globalTimer * 0.05) > 0) {
+      ctx.fillStyle = '#ffdd44';
+      ctx.fillText('!', x+8, y-30);
+    }
+    return;
   } else {
     // Cat body
     ctx.fillStyle = color;
@@ -898,11 +922,16 @@ function drawHUD() {
   ctx.fillText(levels[currentLevel].name, W/2, 12);
   
   // Cat indicator
-  const cat = levels[currentLevel].cat;
+  let catName = levels[currentLevel].cat;
+  if (catName === 'Your Love') {
+    catName = selectedChar === 'selen' ? 'Halil 💕' : 'Selen 💕';
+  } else {
+    catName = '🐱 ' + catName;
+  }
   ctx.fillStyle = '#fff';
   ctx.font = '5px "Press Start 2P"';
   ctx.textAlign = 'center';
-  ctx.fillText('🐱 ' + cat, W/2, 22);
+  ctx.fillText(catName, W/2, 22);
   
   // Controls guide at bottom with background
   ctx.fillStyle = 'rgba(0,0,0,0.6)';
@@ -1013,7 +1042,7 @@ function drawTitle() {
   // Mission text
   ctx.fillStyle = '#cccccc';
   ctx.font = '5px "Press Start 2P"';
-  ctx.fillText('MISSION: Reach Halil!', W/2, 125);
+  ctx.fillText('MISSION: Rescue your love!', W/2, 125);
   ctx.fillText('But first, rescue your', W/2, 140);
   ctx.fillText('3 lost cats along the way!', W/2, 152);
   
@@ -1023,6 +1052,180 @@ function drawTitle() {
     ctx.font = '6px "Press Start 2P"';
     ctx.fillText('CLICK or SPACE to START', W/2, H - 12);
   }
+}
+
+function drawCharSelect() {
+  ctx.fillStyle = '#0a0a1a';
+  ctx.fillRect(0, 0, W, H);
+
+  // Stars background
+  for (let i = 0; i < 50; i++) {
+    const sx = (i * 37 + globalTimer * 0.1) % W;
+    const sy = (i * 23 + Math.sin(i + globalTimer * 0.02) * 5) % (H - 40);
+    ctx.fillStyle = `rgba(255,255,255,${0.3 + Math.sin(i + globalTimer * 0.05) * 0.3})`;
+    ctx.fillRect(sx, sy, 1, 1);
+  }
+
+  // Title
+  ctx.fillStyle = '#ff69b4';
+  ctx.font = '10px "Press Start 2P"';
+  ctx.textAlign = 'center';
+  ctx.fillText('SELECT CHARACTER', W/2, 35);
+
+  // Subtitle
+  ctx.fillStyle = '#aaa';
+  ctx.font = '5px "Press Start 2P"';
+  ctx.fillText('Who will rescue whom?', W/2, 55);
+
+  // Selen box (left)
+  const selenX = W/4 - 30;
+  const charY = 100;
+
+  // Hover effect
+  ctx.fillStyle = 'rgba(255,105,180,0.1)';
+  ctx.fillRect(selenX - 10, 75, 80, 100);
+  ctx.strokeStyle = '#ff69b4';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(selenX - 10, 75, 80, 100);
+
+  // Draw Selen (larger)
+  drawSelenSprite(selenX + 20, charY, Math.floor(globalTimer / 12) % 4);
+
+  ctx.fillStyle = '#ff69b4';
+  ctx.font = '6px "Press Start 2P"';
+  ctx.textAlign = 'center';
+  ctx.fillText('SELEN', selenX + 30, charY + 55);
+
+  ctx.fillStyle = '#aaa';
+  ctx.font = '4px "Press Start 2P"';
+  ctx.fillText('Rescue Halil', selenX + 30, charY + 68);
+
+  // Halil box (right)
+  const halilX = 3*W/4 - 30;
+
+  ctx.fillStyle = 'rgba(255,204,0,0.1)';
+  ctx.fillRect(halilX - 10, 75, 80, 100);
+  ctx.strokeStyle = '#ffcc00';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(halilX - 10, 75, 80, 100);
+
+  // Draw Halil (larger)
+  drawHalilSprite(halilX + 20, charY, Math.floor(globalTimer / 12) % 4);
+
+  ctx.fillStyle = '#ffcc00';
+  ctx.font = '6px "Press Start 2P"';
+  ctx.textAlign = 'center';
+  ctx.fillText('HALIL', halilX + 30, charY + 55);
+
+  ctx.fillStyle = '#aaa';
+  ctx.font = '4px "Press Start 2P"';
+  ctx.fillText('Rescue Selen', halilX + 30, charY + 68);
+
+  // Bottom instruction
+  if (Math.sin(globalTimer * 0.06) > 0) {
+    ctx.fillStyle = '#fff';
+    ctx.font = '5px "Press Start 2P"';
+    ctx.textAlign = 'center';
+    ctx.fillText('CLICK to SELECT', W/2, H - 20);
+  }
+}
+
+function drawSelenSprite(x, y, frame) {
+  // Hair (red, longer)
+  ctx.fillStyle = '#cc2222';
+  ctx.fillRect(x+1, y-2, 12, 6);
+  ctx.fillStyle = '#aa1a1a';
+  ctx.fillRect(x, y+1, 3, 10);
+  ctx.fillRect(x+11, y+1, 3, 10);
+  ctx.fillStyle = '#cc2222';
+  ctx.fillRect(x-1, y+1, 2, 8);
+  ctx.fillRect(x+13, y+1, 2, 8);
+  ctx.fillStyle = '#aa1a1a';
+  ctx.fillRect(x-1, y+9, 2, 4);
+  ctx.fillRect(x+13, y+9, 2, 4);
+
+  // Face
+  ctx.fillStyle = '#FFDAB9';
+  ctx.fillRect(x+3, y+4, 8, 7);
+
+  // Eyes
+  ctx.fillStyle = '#222';
+  ctx.fillRect(x+4, y+6, 2, 2);
+  ctx.fillRect(x+8, y+6, 2, 2);
+
+  // Smile
+  ctx.fillStyle = '#ff6b6b';
+  ctx.fillRect(x+5, y+9, 4, 1);
+
+  // Body (red dress/top)
+  ctx.fillStyle = '#ff4466';
+  ctx.fillRect(x+3, y+11, 8, 6);
+  ctx.fillStyle = '#cc3355';
+  ctx.fillRect(x+4, y+11, 6, 1);
+
+  // Arms
+  const armOffset = (frame % 2 === 1) ? -1 : 1;
+  ctx.fillStyle = '#FFDAB9';
+  ctx.fillRect(x+1, y+12 + armOffset, 2, 4);
+  ctx.fillRect(x+11, y+12 - armOffset, 2, 4);
+
+  // Legs
+  const legAnim = Math.sin(frame * 1.5) * 1;
+  ctx.fillStyle = '#3344aa';
+  ctx.fillRect(x+4, y+17, 3, 3);
+  ctx.fillRect(x+7, y+17, 3, 3);
+  // Shoes
+  ctx.fillStyle = '#ff69b4';
+  ctx.fillRect(x+3 + legAnim, y+19, 4, 2);
+  ctx.fillRect(x+7 - legAnim, y+19, 4, 2);
+}
+
+function drawHalilSprite(x, y, frame) {
+  // Yellow beret (no hair - Halil is bald)
+  ctx.fillStyle = '#ffcc00';
+  ctx.fillRect(x+2, y-4, 10, 5);
+  ctx.fillRect(x+0, y-2, 14, 3);
+  // Beret top puff
+  ctx.fillRect(x+4, y-6, 6, 3);
+  // Beret shadow/detail
+  ctx.fillStyle = '#ddaa00';
+  ctx.fillRect(x+1, y-1, 12, 1);
+  ctx.fillRect(x+5, y-5, 4, 1);
+
+  // Face (directly under beret)
+  ctx.fillStyle = '#FFDAB9';
+  ctx.fillRect(x+3, y+0, 8, 8);
+
+  // Eyes
+  ctx.fillStyle = '#222';
+  ctx.fillRect(x+4, y+3, 2, 2);
+  ctx.fillRect(x+8, y+3, 2, 2);
+
+  // Smile
+  ctx.fillStyle = '#ff6b6b';
+  ctx.fillRect(x+5, y+6, 4, 1);
+
+  // Body (blue shirt)
+  ctx.fillStyle = '#222';
+  ctx.fillRect(x+3, y+8, 8, 7);
+  ctx.fillStyle = '#111';
+  ctx.fillRect(x+4, y+8, 6, 1);
+
+  // Arms
+  const armOffset = (frame % 2 === 1) ? -1 : 1;
+  ctx.fillStyle = '#FFDAB9';
+  ctx.fillRect(x+1, y+9 + armOffset, 2, 4);
+  ctx.fillRect(x+11, y+9 - armOffset, 2, 4);
+
+  // Legs
+  const legAnim = Math.sin(frame * 1.5) * 1;
+  ctx.fillStyle = '#444';
+  ctx.fillRect(x+4, y+15, 3, 3);
+  ctx.fillRect(x+7, y+15, 3, 3);
+  // Shoes
+  ctx.fillStyle = '#222';
+  ctx.fillRect(x+3 + legAnim, y+17, 4, 2);
+  ctx.fillRect(x+7 - legAnim, y+17, 4, 2);
 }
 
 function drawStory() {
@@ -1044,7 +1247,48 @@ function drawStory() {
   
   // Story text
   storyTimer++;
-  const lines = levels[currentLevel].storyText;
+  let lines = levels[currentLevel].storyText;
+  const playerName = selectedChar === 'selen' ? 'Selen' : 'Halil';
+  const targetName = selectedChar === 'selen' ? 'Halil' : 'Selen';
+  const possessive = selectedChar === 'selen' ? 'her' : 'his';
+  const pronoun = selectedChar === 'selen' ? 'She' : 'He';
+
+  // Dynamic story text based on selected character
+  if (currentLevel === 0) {
+    lines = [
+      `${playerName}'s cat Gırgır`,
+      "got lost in the mystic forest!",
+      "",
+      `${pronoun} must brave the dangers`,
+      `to find ${possessive} furry friend...`
+    ];
+  } else if (currentLevel === 1) {
+    lines = [
+      "Tarçın is lost in",
+      "the city streets!",
+      "",
+      "Traffic, construction, and",
+      "crazy pigeons everywhere..."
+    ];
+  } else if (currentLevel === 2) {
+    lines = [
+      "Tuco has fallen into",
+      "a deep dark cave!",
+      "",
+      "It's dangerous to go",
+      "through the darkness..."
+    ];
+  } else if (currentLevel === 3) {
+    lines = [
+      "All 3 cats are saved!",
+      "",
+      `But ${playerName}'s love`,
+      `${targetName} is trapped in the castle!`,
+      "",
+      `Final mission: Rescue ${possessive} love!`
+    ];
+  }
+
   ctx.fillStyle = '#fff';
   ctx.font = '6px "Press Start 2P"';
   
@@ -1091,8 +1335,20 @@ function drawLevelComplete() {
   ctx.font = '8px "Press Start 2P"';
   ctx.textAlign = 'center';
   ctx.fillText('LEVEL COMPLETE!', W/2, 40);
-  
-  const lines = lvl.completeText;
+
+  const targetName = selectedChar === 'selen' ? 'Halil' : 'Selen';
+  let lines = lvl.completeText;
+
+  // Dynamic complete text for level 3
+  if (currentLevel === 2) {
+    lines = [
+      "Tuco is rescued!",
+      "Hrrr! 🐱",
+      "",
+      `But ${targetName} is`,
+      "still trapped in the castle!"
+    ];
+  }
   ctx.fillStyle = '#fff';
   ctx.font = '6px "Press Start 2P"';
   for (let i = 0; i < lines.length; i++) {
@@ -1162,31 +1418,53 @@ function drawEnding() {
   // Characters together
   const centerX = W/2;
   const baseY = 130;
-  
-  // Selen
-  drawCharSprite(centerX - 20, baseY, 0);
-  
-  // Boyfriend
-  ctx.fillStyle = '#333';
-  ctx.fillRect(centerX + 8, baseY - 2, 12, 4);
-  // Yellow beret
-  ctx.fillStyle = '#ffcc00';
-  ctx.fillRect(centerX + 7, baseY - 6, 14, 5);
-  ctx.fillRect(centerX + 5, baseY - 4, 3, 3);
-  ctx.fillStyle = '#ddaa00';
-  ctx.fillRect(centerX + 8, baseY - 6, 12, 2);
-  ctx.fillStyle = '#ffcc00';
-  ctx.fillRect(centerX + 12, baseY - 8, 4, 2);
-  // Face
-  ctx.fillStyle = '#FFDAB9';
-  ctx.fillRect(centerX + 9, baseY + 1, 10, 8);
-  ctx.fillStyle = '#222';
-  ctx.fillRect(centerX + 10, baseY + 3, 2, 2);
-  ctx.fillRect(centerX + 16, baseY + 3, 2, 2);
-  ctx.fillStyle = '#ff6b6b';
-  ctx.fillRect(centerX + 12, baseY + 6, 4, 1);
-  ctx.fillStyle = '#3366cc';
-  ctx.fillRect(centerX + 9, baseY + 9, 10, 8);
+
+  // Draw player character on left
+  if (selectedChar === 'selen') {
+    drawSelenSprite(centerX - 20, baseY, 0);
+  } else {
+    drawHalilSprite(centerX - 20, baseY, 0);
+  }
+
+  // Draw rescued character on right
+  if (selectedChar === 'selen') {
+    // Halil on right - bald with beret
+    ctx.fillStyle = '#ffcc00';
+    ctx.fillRect(centerX + 8, baseY - 4, 10, 5);
+    ctx.fillRect(centerX + 6, baseY - 2, 14, 3);
+    ctx.fillRect(centerX + 10, baseY - 6, 6, 3);
+    ctx.fillStyle = '#ddaa00';
+    ctx.fillRect(centerX + 7, baseY - 1, 12, 1);
+    ctx.fillRect(centerX + 11, baseY - 5, 4, 1);
+    ctx.fillStyle = '#FFDAB9';
+    ctx.fillRect(centerX + 9, baseY + 0, 8, 8);
+    ctx.fillStyle = '#222';
+    ctx.fillRect(centerX + 10, baseY + 2, 2, 2);
+    ctx.fillRect(centerX + 14, baseY + 2, 2, 2);
+    ctx.fillStyle = '#ff6b6b';
+    ctx.fillRect(centerX + 11, baseY + 5, 4, 1);
+    ctx.fillStyle = '#222';
+    ctx.fillRect(centerX + 9, baseY + 8, 8, 7);
+  } else {
+    // Selen on right
+    ctx.fillStyle = '#cc2222';
+    ctx.fillRect(centerX + 7, baseY - 2, 12, 6);
+    ctx.fillStyle = '#aa1a1a';
+    ctx.fillRect(centerX + 6, baseY + 1, 3, 10);
+    ctx.fillRect(centerX + 17, baseY + 1, 3, 10);
+    ctx.fillStyle = '#cc2222';
+    ctx.fillRect(centerX + 5, baseY + 1, 2, 8);
+    ctx.fillRect(centerX + 19, baseY + 1, 2, 8);
+    ctx.fillStyle = '#FFDAB9';
+    ctx.fillRect(centerX + 9, baseY + 4, 8, 7);
+    ctx.fillStyle = '#222';
+    ctx.fillRect(centerX + 10, baseY + 6, 2, 2);
+    ctx.fillRect(centerX + 14, baseY + 6, 2, 2);
+    ctx.fillStyle = '#ff6b6b';
+    ctx.fillRect(centerX + 11, baseY + 9, 4, 1);
+    ctx.fillStyle = '#ff4466';
+    ctx.fillRect(centerX + 9, baseY + 11, 8, 6);
+  }
   
   // Big heart between them
   const heartBob = Math.sin(globalTimer * 0.06) * 3;
@@ -1226,13 +1504,14 @@ function drawEnding() {
   ctx.globalAlpha = 1;
   
   // Text with typewriter effect
+  const targetName = selectedChar === 'selen' ? 'Halil' : 'Selen';
   const messages = [
     {text: "All cats are rescued!", y: 30, delay: 30, color: '#ffdd44', size: 7},
-    {text: "And you found your love!", y: 48, delay: 60, color: '#ff69b4', size: 7},
+    {text: `And you found ${targetName}!`, y: 48, delay: 60, color: '#ff69b4', size: 7},
     {text: "", y: 0, delay: 0},
-    {text: "Happy Valentine's Day", y: 185, delay: 100, color: '#ff69b4', size: 8},
-    {text: "Selen! 💕", y: 200, delay: 130, color: '#ffdd44', size: 10},
-    {text: "I love you so much!", y: 220, delay: 160, color: '#ff69b4', size: 6},
+    {text: "Happy Valentine's Day!", y: 185, delay: 100, color: '#ff69b4', size: 8},
+    {text: "💕", y: 200, delay: 130, color: '#ffdd44', size: 10},
+    {text: "Love wins!", y: 220, delay: 160, color: '#ff69b4', size: 6},
   ];
   
   for (const msg of messages) {
@@ -1362,7 +1641,11 @@ function gameLoop() {
     case 'title':
       drawTitle();
       break;
-      
+
+    case 'charSelect':
+      drawCharSelect();
+      break;
+
     case 'story':
       drawStory();
       break;
